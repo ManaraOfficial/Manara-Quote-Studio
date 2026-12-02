@@ -1,0 +1,54 @@
+/* Tailwind CSS v4 — the Vite plugin handles content detection automatically. */
+@import "tailwindcss";
+
+/* Manara brand greens for UI accents (bg-brand-400, ring-brand-400, …) */
+@theme {
+  --color-brand-300: #a8d5a2;
+  --color-brand-400: #86c06f;
+  --color-brand-500: #5f9a52;
+  --color-brand-700: #376c38;
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────────── */
+html,
+body,
+#root {
+  background: #09090b; /* zinc-950 — keeps overscroll/bounce areas dark */
+  color-scheme: dark;
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Form controls pick up the brand accent (set on the root element) ───── */
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: var(--brand-accent, #86c06f);
+  cursor: pointer;
+}
+
+/* Taller, thumb-friendly range sliders on touch devices */
+input[type="range"] {
+  height: 1.75rem;
+}
+
+/* Checkerboard behind transparent images (logo thumb + canvas while loading) */
+.checker {
+  background-color: #27272a;
+  background-image:
+    linear-gradient(45deg, #3f3f46 25%, transparent 25%),
+    linear-gradient(-45deg, #3f3f46 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #3f3f46 75%),
+    linear-gradient(-45deg, transparent 75%, #3f3f46 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Visible keyboard focus for every interactive element */
+:focus-visible {
+  outline: 2px solid var(--brand-accent, #86c06f);
+  outline-offset: 2px;
+}
