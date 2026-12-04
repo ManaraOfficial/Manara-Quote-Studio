@@ -94,7 +94,7 @@ export function prepareLogo(img, { removeWhite = false, tint = null } = {}) {
 
 /** Build a CSS/canvas font shorthand string with sensible fallbacks. */
 export function fontString({ family, weight = 400, style = 'normal' }, sizePx) {
-  const fallback = /serif|playfair|georgia|times/i.test(family) && !/sans/i.test(family) ? FALLBACK_SERIF : FALLBACK_SANS
+  const fallback = /serif|playfair|georgia|times|lora|cormorant|garamond/i.test(family) && !/sans/i.test(family) ? FALLBACK_SERIF : FALLBACK_SANS
   return `${style} ${weight} ${Math.round(sizePx)}px "${family}", ${fallback}`
 }
 
@@ -1057,3 +1057,186 @@ export function hexToRgba(hex, alpha = 1) {
 
 /* Shared helpers used by utils/proTemplates.js */
 export { setLetterSpacing, fitSize, drawContain, withQuoteMarks, imgSize, roundRect, POSTER_FONTS }
+
+/* ───────────────────────── Category badge designs ──────────────────────── */
+
+export const BADGE_STYLES = [
+  { value: 'auto', label: 'Template default' },
+  { value: 'ribbon', label: 'Circle ribbon' },
+  { value: 'glass', label: 'Glass panel' },
+  { value: 'pill', label: 'Pill' },
+  { value: 'tag', label: 'Tag' },
+  { value: 'outline', label: 'Outline' },
+  { value: 'block', label: 'Icon block' },
+  { value: 'stacked', label: 'Text only' },
+]
+
+const badgeLabel = (B) => (B.label ? B.label.replace(/:\s*$/, '').toUpperCase() : '')
+
+/** Two text rows (small label + bold value): measure, and paint at (x, y) when `paint`. */
+function badgeRows(ctx, B, x, y, { labelSize, valueSize, labelColor, valueColor, align = 'left', paint = true }) {
+  const label = badgeLabel(B)
+  ctx.save()
+  ctx.font = fontString(POSTER_FONTS.medium, labelSize)
+  setLetterSpacing(ctx, labelSize * 0.1)
+  const lw = label ? ctx.measureText(label).width : 0
+  setLetterSpacing(ctx, 0)
+  ctx.font = fontString(POSTER_FONTS.bold, valueSize)
+  const vw = B.value ? ctx.measureText(B.value).width : 0
+  const h = (label ? labelSize * 1.45 : 0) + (B.value ? valueSize * 1.15 : 0)
+  if (paint) {
+    ctx.textAlign = align
+    ctx.textBaseline = 'alphabetic'
+    let ty = y
+    if (label) {
+      ctx.font = fontString(POSTER_FONTS.medium, labelSize)
+      setLetterSpacing(ctx, labelSize * 0.1)
+      ctx.fillStyle = labelColor
+      ctx.fillText(label, x, ty + labelSize)
+      setLetterSpacing(ctx, 0)
+      ty += labelSize * 1.45
+    }
+    if (B.value) {
+      ctx.font = fontString(POSTER_FONTS.bold, valueSize)
+      ctx.fillStyle = valueColor
+      ctx.fillText(B.value, x, ty + valueSize * 0.95)
+    }
+  }
+  ctx.restore()
+  return { w: Math.max(lw, vw), h }
+}
+
+/** White circle with the badge icon centred inside. */
+function iconDisk(ctx, img, cx, cy, d, fill = 0.7) {
+  ctx.beginPath()
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fill()
+  ctx.imageSmoothingQuality = 'high'
+  drawContain(ctx, img, cx, cy, d * fill, d * fill)
+}
+
+/**
+ * Draw the category badge in one of BADGE_STYLES at the top-right of a canvas
+ * `w` wide, starting at `top`. Uses P.theme colours, P.badge texts/icon and
+ * P.sectionOpacity for see-through backgrounds.
+ */
+export function drawCategoryBadge(ctx, P, style, w, top, unit) {
+  const B = P.badge
+  if (!B || !(B.label || B.value)) return
+  const T = P.theme
+  const k = P.sectionOpacity ?? 1
+  const pad = w * 0.035
+
+  if (style === 'ribbon') return posterBadge(ctx, P, w, top, unit)
+  if (style === 'glass') return posterBadgeGlass(ctx, P, w, top, unit)
+
+  ctx.save()
+  if (style === 'pill') {
+    const fs = 24 * unit
+    const h = fs * 2.4
+    const d = B.icon ? h * 0.76 : 0
+    const padX = fs * 0.9
+    const label = badgeLabel(B)
+    ctx.font = fontString(POSTER_FONTS.medium, fs * 0.72)
+    setLetterSpacing(ctx, fs * 0.07)
+    const lw = label ? ctx.measureText(label).width : 0
+    setLetterSpacing(ctx, 0)
+    ctx.font = fontString(POSTER_FONTS.bold, fs)
+    const vw = ctx.measureText(B.value || '').width
+    const gap = label && B.value ? fs * 0.55 : 0
+    const lead = d ? (h - d) / 2 + d + fs * 0.5 : padX
+    const bw = lead + lw + gap + vw + padX
+    const x = w - pad - bw
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'
+    ctx.shadowBlur = 14 * unit
+    roundRect(ctx, x, top, bw, h, h / 2)
+    ctx.fillStyle = T.accent
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    if (d) iconDisk(ctx, B.icon, x + h / 2, top + h / 2, d)
+    const tx = x + lead
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    if (label) {
+      ctx.font = fontString(POSTER_FONTS.medium, fs * 0.72)
+      setLetterSpacing(ctx, fs * 0.07)
+      ctx.fillStyle = hexToRgba(T.badgeText, 0.75)
+      ctx.fillText(label, tx, top + h / 2 + fs * 0.03)
+      setLetterSpacing(ctx, 0)
+    }
+    ctx.font = fontString(POSTER_FONTS.bold, fs)
+    ctx.fillStyle = T.badgeText
+    ctx.fillText(B.value || '', tx + lw + gap, top + h / 2 + fs * 0.03)
+  } else if (style === 'tag') {
+    const rows = { labelSize: 19 * unit, valueSize: 32 * unit }
+    const m = badgeRows(ctx, B, 0, 0, { ...rows, paint: false })
+    const py = 18 * unit
+    const h = m.h + py * 2
+    const point = h * 0.38
+    const tx = point + 24 * unit
+    const bw = tx + m.w + 36 * unit
+    const x = w - bw
+    ctx.shadowColor = 'rgba(0,0,0,0.3)'
+    ctx.shadowBlur = 16 * unit
+    ctx.beginPath()
+    ctx.moveTo(x, top + h / 2)
+    ctx.lineTo(x + point, top)
+    ctx.lineTo(w, top)
+    ctx.lineTo(w, top + h)
+    ctx.lineTo(x + point, top + h)
+    ctx.closePath()
+    ctx.fillStyle = hexToRgba(T.badgeBottom, Math.max(k, 0.35))
+    ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.fillStyle = T.accent
+    ctx.fillRect(x + point, top, bw - point, 5 * unit)
+    ctx.beginPath()
+    ctx.arc(x + point * 0.72, top + h / 2, 7 * unit, 0, Math.PI * 2)
+    ctx.fill()
+    badgeRows(ctx, B, x + tx, top + py, { ...rows, labelColor: T.accent, valueColor: '#FFFFFF' })
+  } else if (style === 'outline') {
+    const rows = { labelSize: 18 * unit, valueSize: 32 * unit }
+    const m = badgeRows(ctx, B, 0, 0, { ...rows, paint: false })
+    const p = 20 * unit
+    const h = m.h + p * 2
+    const icon = B.icon ? h - p * 1.4 : 0
+    const tx = p + (icon ? icon + 18 * unit : 0)
+    const bw = tx + m.w + p * 1.3
+    const x = w - pad - bw
+    roundRect(ctx, x, top, bw, h, 14 * unit)
+    ctx.fillStyle = hexToRgba(T.band, 0.45 * k)
+    ctx.fill()
+    ctx.lineWidth = 2.5 * unit
+    ctx.strokeStyle = T.accent
+    ctx.stroke()
+    if (icon) iconDisk(ctx, B.icon, x + p + icon / 2, top + h / 2, icon, 0.68)
+    badgeRows(ctx, B, x + tx, top + p, { ...rows, labelColor: T.accent, valueColor: '#FFFFFF' })
+  } else if (style === 'block') {
+    const rows = { labelSize: 18 * unit, valueSize: 32 * unit }
+    const m = badgeRows(ctx, B, 0, 0, { ...rows, paint: false })
+    const p = 20 * unit
+    const h = m.h + p * 2
+    const sq = h
+    const bw = sq + 24 * unit + m.w + 40 * unit
+    const x = w - bw
+    ctx.shadowColor = 'rgba(0,0,0,0.3)'
+    ctx.shadowBlur = 16 * unit
+    ctx.fillStyle = hexToRgba(T.band, Math.max(k, 0.35))
+    ctx.fillRect(x + sq, top, bw - sq, h)
+    ctx.shadowColor = 'transparent'
+    ctx.fillStyle = T.accent
+    ctx.fillRect(x, top, sq, h)
+    if (B.icon) iconDisk(ctx, B.icon, x + sq / 2, top + h / 2, sq * 0.68, 0.68)
+    badgeRows(ctx, B, x + sq + 24 * unit, top + p, { ...rows, labelColor: T.accent, valueColor: '#FFFFFF' })
+  } else if (style === 'stacked') {
+    const rows = { labelSize: 18 * unit, valueSize: 40 * unit }
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'
+    ctx.shadowBlur = 12 * unit
+    const m = badgeRows(ctx, B, w - pad, top, { ...rows, labelColor: T.accent, valueColor: '#FFFFFF', align: 'right' })
+    ctx.shadowColor = 'transparent'
+    ctx.fillStyle = T.accent
+    ctx.fillRect(w - pad - 64 * unit, top + m.h + 12 * unit, 64 * unit, 5 * unit)
+  }
+  ctx.restore()
+}

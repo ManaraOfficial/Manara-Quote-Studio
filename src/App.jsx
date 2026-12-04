@@ -31,7 +31,9 @@ import {
 } from 'lucide-react'
 import brandConfig, { ASPECT_PRESETS, LOGO_POSITIONS } from './config/brandConfig'
 import {
+  BADGE_STYLES,
   coverCrop,
+  drawCategoryBadge,
   downloadCanvasPNG,
   ensureFontsLoaded,
   hasTransparency,
@@ -142,7 +144,11 @@ function Segmented({ options, value, onChange, cols, label }) {
           >
             {o.swatch && <span className="size-3 rounded-full ring-1 ring-zinc-500" style={{ background: o.swatch }} />}
             {Icon && <Icon size={16} />}
-            {o.label && <span className="truncate">{o.label}</span>}
+            {o.label && (
+              <span className="truncate" style={o.fontStyle}>
+                {o.label}
+              </span>
+            )}
           </button>
         )
       })}
@@ -247,6 +253,52 @@ function ColorInput({ label, value, onChange }) {
 }
 
 /** Tiny schematic preview of each template. */
+/** Small live previews of each category-badge design. */
+function BadgeStylePicker({ value, onChange, poster }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-medium text-zinc-300">Badge design</p>
+      <div className="grid grid-cols-2 gap-2">
+        {BADGE_STYLES.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={`overflow-hidden rounded-lg text-left ring-1 transition ${
+              value === o.value ? 'ring-2 ring-brand-400' : 'ring-zinc-700 hover:ring-zinc-500'
+            }`}
+          >
+            {o.value === 'auto' ? (
+              <div className="flex h-[54px] items-center justify-center bg-zinc-800 text-xs text-zinc-400">Matches template</div>
+            ) : (
+              <BadgePreview style={o.value} poster={poster} />
+            )}
+            <span className="block bg-zinc-900 px-2 py-1 text-xs text-zinc-300">{o.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function BadgePreview({ style, poster }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const c = ref.current
+    if (!c) return
+    const ctx = c.getContext('2d')
+    ctx.clearRect(0, 0, c.width, c.height)
+    const g = ctx.createLinearGradient(0, 0, c.width, c.height)
+    g.addColorStop(0, '#5b6b5e')
+    g.addColorStop(1, '#2a3330')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, c.width, c.height)
+    drawCategoryBadge(ctx, { ...poster, badge: { ...poster.badge, enabled: true } }, style, c.width, 12, 0.42)
+  }, [style, poster])
+  return <canvas ref={ref} width={360} height={108} className="block h-[54px] w-full" aria-hidden="true" />
+}
+
 function TemplateThumb({ id }) {
   const photo = 'linear-gradient(135deg, #6b8f71 0%, #a4b99a 45%, #5c7a63 100%)'
   if (id === 'centered') {
@@ -441,6 +493,7 @@ export default function App() {
   const [tagline, setTagline] = useState(D.tagline)
   const [topFade, setTopFade] = useState(D.topFade)
   const [badgeOn, setBadgeOn] = useState(D.badgeOn)
+  const [badgeStyle, setBadgeStyle] = useState('auto') // 'auto' = the template's own badge
   const [badgeLabel, setBadgeLabel] = useState(D.badgeLabel)
   const [badgeValue, setBadgeValue] = useState(D.badgeValue)
   const [customCategory, setCustomCategory] = useState(false) // "Other…" chosen in the dropdown
@@ -533,8 +586,8 @@ export default function App() {
 
   /* Poster extras: badge icon (uploaded or Manara symbol) and supporter logo. */
   const badgeIconDrawable = useMemo(
-    () => (badgeIcon ? prepareLogo(badgeIcon.img, { removeWhite: badgeIcon.removeWhite }) : (manaraImgs?.icon?.[posterStyle === 'glass' ? 'white' : 'green'] ?? null)),
-    [badgeIcon, manaraImgs, posterStyle],
+    () => (badgeIcon ? prepareLogo(badgeIcon.img, { removeWhite: badgeIcon.removeWhite }) : (manaraImgs?.icon?.[(badgeStyle === 'auto' ? posterStyle === 'glass' : badgeStyle === 'glass') ? 'white' : 'green'] ?? null)),
+    [badgeIcon, manaraImgs, posterStyle, badgeStyle],
   )
   const badgeIconPreview = useMemo(() => previewOf(badgeIconDrawable), [badgeIconDrawable])
   const supporterLogo = partnerDrawables.find((p) => p.builtin && p.enabled)?.drawable ?? null
@@ -579,9 +632,10 @@ export default function App() {
     const canvas = canvasRef.current
     if (!canvas) return
     const render = isPoster ? (PRO_RENDERERS[posterStyle] ?? renderPoster) : renderComposition
-    const id = requestAnimationFrame(() =>
+    const customBadge = isPoster && badgeStyle !== 'auto' && poster.badge.enabled
+    const id = requestAnimationFrame(() => {
       render(canvas, {
-        poster,
+        poster: customBadge ? { ...poster, badge: { ...poster.badge, enabled: false } } : poster,
         photoPos,
         width: preset.width,
         height: preset.height,
@@ -609,10 +663,14 @@ export default function App() {
         bandFonts: brandConfig.bandFonts,
         header: { enabled: headerOn, headline, subheadline },
         footer: { enabled: footerOn, credit, logos: footerLogos },
-      }),
-    )
+      })
+      if (customBadge) {
+        const m = Math.min(preset.width, preset.height)
+        drawCategoryBadge(canvas.getContext('2d'), poster, badgeStyle, preset.width, m * 0.045, m / 1080)
+      }
+    })
     return () => cancelAnimationFrame(id)
-  }, [photoPos, isPoster, posterStyle, poster, accentColor, posterThemeKey, customAccent, textOpacity, sectionOpacity, preset, bg, overlayColor, overlayOpacity, showLogo, activeLogo, logoPosition, logoScale, logoOpacity, showQuote, quote, author, font, fontSize, align, textColor, decoration, textShadow, bandStyle, headerOn, headline, subheadline, footerOn, credit, footerLogos, fontsReady])
+  }, [badgeStyle, photoPos, isPoster, posterStyle, poster, accentColor, posterThemeKey, customAccent, textOpacity, sectionOpacity, preset, bg, overlayColor, overlayOpacity, showLogo, activeLogo, logoPosition, logoScale, logoOpacity, showQuote, quote, author, font, fontSize, align, textColor, decoration, textShadow, bandStyle, headerOn, headline, subheadline, footerOn, credit, footerLogos, fontsReady])
 
   /* Revoke object URLs when replaced/unmounted to free memory on mobile. */
   useEffect(() => () => bg?.url && URL.revokeObjectURL(bg.url), [bg])
@@ -819,6 +877,7 @@ export default function App() {
     setTagline(D.tagline)
     setTopFade(D.topFade)
     setBadgeOn(D.badgeOn)
+    setBadgeStyle('auto')
     setBadgeLabel(D.badgeLabel)
     setBadgeValue(D.badgeValue)
     setCustomCategory(false)
@@ -1179,7 +1238,12 @@ export default function App() {
                 label="Font style"
                 value={fontKey}
                 onChange={setFontKey}
-                options={Object.entries(brandConfig.fonts).map(([value, f]) => ({ value, label: f.label }))}
+                cols={3}
+                options={Object.entries(brandConfig.fonts).map(([value, f]) => ({
+                  value,
+                  label: f.label,
+                  fontStyle: { fontFamily: `"${f.quote.family}"`, fontWeight: f.quote.weight, fontStyle: f.quote.style },
+                }))}
               />
             </Field>
 
@@ -1388,6 +1452,7 @@ export default function App() {
                   <Toggle label="Category badge (top right)" checked={badgeOn} onChange={setBadgeOn} />
                   {badgeOn && (
                     <>
+                      <BadgeStylePicker value={badgeStyle} onChange={setBadgeStyle} poster={poster} />
                       <input type="text" value={badgeLabel} onChange={(e) => setBadgeLabel(e.target.value)} placeholder="PROJECT CATEGORY:" className={inputClass} />
                       <select
                         aria-label="Project category"

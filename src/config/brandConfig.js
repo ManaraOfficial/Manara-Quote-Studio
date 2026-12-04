@@ -87,6 +87,36 @@ const brandConfig = {
       quote: { family: 'Montserrat', weight: 800, style: 'normal', uppercase: true, lineHeight: 1.12 },
       author: { family: 'Inter', weight: 600, style: 'normal' },
     },
+    friendly: {
+      label: 'Friendly',
+      quote: { family: 'Poppins', weight: 600, style: 'normal', uppercase: false, lineHeight: 1.25 },
+      author: { family: 'Inter', weight: 500, style: 'normal' },
+    },
+    book: {
+      label: 'Book Serif',
+      quote: { family: 'Lora', weight: 600, style: 'normal', uppercase: false, lineHeight: 1.3 },
+      author: { family: 'Inter', weight: 500, style: 'normal' },
+    },
+    elegant: {
+      label: 'Elegant',
+      quote: { family: 'Cormorant Garamond', weight: 600, style: 'italic', uppercase: false, lineHeight: 1.15 },
+      author: { family: 'Inter', weight: 500, style: 'normal' },
+    },
+    condensed: {
+      label: 'Condensed',
+      quote: { family: 'Oswald', weight: 600, style: 'normal', uppercase: true, lineHeight: 1.15 },
+      author: { family: 'Inter', weight: 600, style: 'normal' },
+    },
+    handwritten: {
+      label: 'Handwritten',
+      quote: { family: 'Caveat', weight: 700, style: 'normal', uppercase: false, lineHeight: 1.1 },
+      author: { family: 'Inter', weight: 500, style: 'normal' },
+    },
+    nepali: {
+      label: 'नेपाली (Nepali)',
+      quote: { family: 'Mukta', weight: 600, style: 'normal', uppercase: false, lineHeight: 1.4 },
+      author: { family: 'Mukta', weight: 500, style: 'normal' },
+    },
   },
 
   /** Font used for the decorative quote-mark glyph. */
@@ -219,7 +249,7 @@ const brandConfig = {
     overlayOpacity: 0, // 0 – 0.85
     overlayColor: '#000000',
     quote: 'The important thing is not to stop questioning. Curiosity has its own reason for existing.',
-    author: '— Albert Einstein',
+    author: '— Manara Foundation',
     font: 'sans', // key of `fonts`
     fontSize: 72, // px at a 1080px short edge (scales with canvas)
     align: 'center', // 'left' | 'center' | 'right'
